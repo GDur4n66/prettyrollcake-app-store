@@ -8,7 +8,7 @@ services:
 
   server:
     # Built from images/frigate by .github/workflows/frigate-image.yml
-    image: ghcr.io/gdur4n66/frigate:1.6.1@sha256:1d6fa949f529758b7c58824df47a7c9f0f9812d77e406b1cec36137088fbc010
+    image: ghcr.io/gdur4n66/frigate:1.6.2@sha256:645babf975c9893edde343d5a3a26a21144306b93dabbca1ffd59722d04df54f
     # frigateapp.py writes config.toml on the first start, runs Frigate and
     # serves the status page on :50012 (it needs Frigate's loopback-only
     # admin port, so both run in this container).
