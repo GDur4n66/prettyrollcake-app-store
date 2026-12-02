@@ -1,0 +1,13 @@
+{
+  "name": "cln-route-pay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Core Lightning から送金し、試した経路（失敗・成功）を全部見せる Web アプリ",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/main.js",
+    "hash-password": "node bin/hash-password.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  }
+}

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CLN 送金（経路つき）</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>CLN 送金</h1>
+    <span id="node" class="muted"></span>
+    <span id="balance" class="badge"></span>
+    <button id="logout" class="link" hidden>ログアウト</button>
+  </header>
+
+  <main>
+    <section id="login" hidden>
+      <form id="login-form" class="card narrow">
+        <label>パスワード<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+        <button type="submit" class="primary">ログイン</button>
+        <p class="error" id="login-error"></p>
+      </form>
+    </section>
+
+    <section id="app" hidden>
+      <nav class="tabs">
+        <a href="#send" data-tab="send" class="active">送る</a>
+        <a href="#history" data-tab="history">履歴</a>
+      </nav>
+      <p class="error" id="global-error"></p>
+
+      <div id="view-send" class="view">
+        <form id="input-form" class="card">
+          <label>宛先
+            <textarea name="input" rows="3" spellcheck="false" autocomplete="off" required
+              placeholder="インボイス（lnbc…）・オファー（lno1…）・ライトニングアドレス（名前@ドメイン、BIP353 も）・LNURL"></textarea>
+          </label>
+          <button type="submit" class="primary">読み込む</button>
+          <p class="error" id="input-error"></p>
+        </form>
+
+        <form id="pay-form" class="card" hidden>
+          <h2 class="section-title">この内容で払います</h2>
+          <dl id="quote" class="facts"></dl>
+          <div id="quote-warnings"></div>
+          <label id="amount-label">金額（sats）<input name="amountSat" inputmode="decimal" autocomplete="off"></label>
+          <p class="hint" id="amount-hint"></p>
+          <label id="comment-label">相手へのメモ（任意）<input name="comment" autocomplete="off"></label>
+          <label>手数料の上限（sats、任意）<input name="maxFeeSat" inputmode="decimal" autocomplete="off" placeholder="空なら CLN の既定"></label>
+          <label>パスワード（確認のため）<input type="password" name="password" autocomplete="current-password" required></label>
+          <div class="actions">
+            <button type="submit" class="primary" id="pay-button">払う</button>
+            <button type="button" id="pay-cancel">やめる</button>
+          </div>
+          <p class="error" id="pay-error"></p>
+        </form>
+      </div>
+
+      <div id="view-history" class="view" hidden>
+        <div id="history"></div>
+      </div>
+
+      <div id="view-payment" class="view" hidden>
+        <a href="#history" class="back">← 履歴</a>
+        <div id="payment"></div>
+      </div>
+    </section>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
