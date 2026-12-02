@@ -6,10 +6,10 @@
 #     serves the status page on :50012 (it reads Frigate's stdout and the
 #     loopback-only admin port, so both have to live in this container).
 
-ARG FRIGATE_VERSION=1.6.1
-# sha256 from frigate-1.6.1-manifest.txt (signed by Craig Raw, D4D0D320 2FC06849 A257B38D E9461833 4C674B40)
-ARG FRIGATE_SHA256_AMD64=ebddc2f7396035459dd94c8e04bfdccf2332506d907f949d67351fb47c6fbc2f
-ARG FRIGATE_SHA256_ARM64=32d97ebc74581cee101fe8a03613e1de4b59ddd03ff46553bf17702a4eea72f5
+ARG FRIGATE_VERSION=1.6.2
+# sha256 from frigate-1.6.2-manifest.txt (signed by Craig Raw, D4D0D320 2FC06849 A257B38D E9461833 4C674B40)
+ARG FRIGATE_SHA256_AMD64=d2c28ce187a18d7a267028eddc1ffe66836e2ff3bf56afdde28a74db85e952aa
+ARG FRIGATE_SHA256_ARM64=04ebb501a3a724701a2718381c58d24b843907d4007a0a1ec2edae154f7500de
 
 FROM --platform=$BUILDPLATFORM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS download
 ARG FRIGATE_VERSION
