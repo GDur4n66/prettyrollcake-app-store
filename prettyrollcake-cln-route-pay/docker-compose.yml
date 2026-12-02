@@ -1,0 +1,37 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: prettyrollcake-cln-route-pay_web_1
+      APP_PORT: 3780
+
+  web:
+    # Built from images/cln-route-pay by .github/workflows/cln-route-pay-image.yml
+    image: ghcr.io/gdur4n66/cln-route-pay:0.1.0@sha256:5dc734e35fa6388d20115b39faaf9cd821bb2289ecb9395d6b25d6faf21b7f67
+    # Runs as root on purpose: lightningd runs as root and creates
+    # lightning-rpc with mode 0600, so only uid 0 can connect to it.
+    # Every capability is dropped except DAC_OVERRIDE, which lets uid 0 reach
+    # the socket even when the owner of the folder was changed from root.
+    user: "0:0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    restart: on-failure
+    init: true
+    stop_grace_period: 10s
+    volumes:
+      # Read-only, and only the network folder. The whole folder (not the
+      # socket file) is mounted because lightningd recreates the socket on
+      # every start.
+      - ${APP_CORE_LIGHTNING_DATA_DIR}/${APP_CORE_LIGHTNING_BITCOIN_NETWORK}:/cln:ro
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      # JSON-RPC over the socket: xpay's progress messages (the routes it
+      # tries) only reach a client connected this way, not clnrest
+      CLN_RPC_SOCKET: "/cln/lightning-rpc"
+      DB_PATH: "/data/app.db"
+      ADMIN_PASSWORD: "${APP_PASSWORD}"

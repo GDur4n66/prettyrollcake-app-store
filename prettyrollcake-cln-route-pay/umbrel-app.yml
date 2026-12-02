@@ -1,0 +1,60 @@
+manifestVersion: 1
+id: prettyrollcake-cln-route-pay
+category: bitcoin
+name: CLN Route Pay
+version: "0.1.0"
+tagline: Pay from Core Lightning and see every route it tried
+icon: https://raw.githubusercontent.com/GDur4n66/prettyrollcake-app-store/master/prettyrollcake-cln-route-pay/icon.svg
+description: >-
+  Send Lightning payments from your Core Lightning node and see the route of
+  every attempt, the failed ones as well as the one that succeeded.
+
+
+  - Pay a BOLT11 invoice, a BOLT12 offer, a BIP353 name (₿name@domain), a
+  Lightning address (LNURL) or an LNURL.
+
+  - For each attempt: the nodes and channels it went through, the amount on
+  each channel, the fee each node took, and, when it failed, which node
+  returned which error, explained in plain words.
+
+  - Payments split over several routes show every part. A part that was
+  still in flight when the payment gave up is marked as such, and its final
+  result is filled in later from Core Lightning's records.
+
+  - Every payment is kept with its routes and the raw xpay messages.
+
+
+  How it works: the app calls xpay over Core Lightning's local RPC socket
+  with notifications turned on, and xpay reports the routes it tries while it
+  pays. Core Lightning does not store these routes (listsendpays and the xpay
+  result have none), so routes are known only for payments made from this
+  app. Needs Core Lightning 24.11 or later; BIP353 names need 25.09 or
+  later.
+
+
+  Because lightningd runs as root and its socket is only open to root, this
+  app's container runs as root too, with every Linux capability dropped
+  except DAC_OVERRIDE and the Core Lightning folder mounted read-only.
+
+
+  The interface is in Japanese.
+
+
+  Log in with the password shown by Umbrel for this app. The same password
+  is asked again for every payment. Anyone who knows it can spend from your
+  node.
+releaseNotes: >-
+  First release.
+developer: prettyrollcake
+website: https://github.com/GDur4n66/prettyrollcake-app-store
+dependencies:
+  - core-lightning
+repo: https://github.com/GDur4n66/prettyrollcake-app-store
+support: https://github.com/GDur4n66/prettyrollcake-app-store/issues
+port: 33780
+gallery: []
+path: ""
+defaultUsername: ""
+deterministicPassword: true
+submitter: prettyrollcake
+submission: https://github.com/GDur4n66/prettyrollcake-app-store
