@@ -2,7 +2,7 @@ manifestVersion: 1
 id: prettyrollcake-cln-route-pay
 category: bitcoin
 name: CLN Route Pay
-version: "0.1.0"
+version: "0.1.1"
 tagline: Pay from Core Lightning and see every route it tried
 icon: https://raw.githubusercontent.com/GDur4n66/prettyrollcake-app-store/master/prettyrollcake-cln-route-pay/icon.svg
 description: >-
@@ -40,11 +40,12 @@ description: >-
   The interface is in Japanese.
 
 
-  Log in with the password shown by Umbrel for this app. The same password
-  is asked again for every payment. Anyone who knows it can spend from your
-  node.
+  Log in with the password shown by Umbrel for this app. Once logged in,
+  you pay with one click on the confirmation screen, so anyone who knows the
+  password or can use your logged-in browser can spend from your node.
 releaseNotes: >-
-  First release.
+  Paying no longer asks for the password again while you are logged in:
+  check the payment on the confirmation screen and press the pay button.
 developer: prettyrollcake
 website: https://github.com/GDur4n66/prettyrollcake-app-store
 dependencies:

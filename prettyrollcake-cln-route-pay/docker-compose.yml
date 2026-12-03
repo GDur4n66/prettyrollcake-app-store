@@ -8,7 +8,7 @@ services:
 
   web:
     # Built from images/cln-route-pay by .github/workflows/cln-route-pay-image.yml
-    image: ghcr.io/gdur4n66/cln-route-pay:0.1.0@sha256:5dc734e35fa6388d20115b39faaf9cd821bb2289ecb9395d6b25d6faf21b7f67
+    image: ghcr.io/gdur4n66/cln-route-pay:0.1.1@sha256:c0c23b71717682bce08a8a7a8a6155b11180e64fb996f7bea368e967e4affc65
     # Runs as root on purpose: lightningd runs as root and creates
     # lightning-rpc with mode 0600, so only uid 0 can connect to it.
     # Every capability is dropped except DAC_OVERRIDE, which lets uid 0 reach
