@@ -160,7 +160,7 @@ function showQuote() {
   f.comment.maxLength = q.commentAllowed || 0;
   $('#input-form').hidden = true;
   f.hidden = false;
-  (q.fixedAmount ? f.password : f.amountSat).focus();
+  (q.fixedAmount ? $('#pay-button') : f.amountSat).focus();
 }
 
 $('#pay-cancel').addEventListener('click', () => {
@@ -182,7 +182,6 @@ $('#pay-form').addEventListener('submit', async (e) => {
         amountSat: quote.fixedAmount ? null : f.amountSat.value,
         maxFeeSat: f.maxFeeSat.value || null,
         comment: f.comment.value,
-        password: f.password.value,
       },
     });
     quote = null;
@@ -199,7 +198,6 @@ $('#pay-form').addEventListener('submit', async (e) => {
     }
   } finally {
     $('#pay-button').disabled = false;
-    f.password.value = '';
   }
 });
 

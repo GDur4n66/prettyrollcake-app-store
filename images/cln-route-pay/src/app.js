@@ -185,9 +185,8 @@ export function createApp({ config, cln, db, payments, publicDir = resolve(ROOT,
         return send(res, 200, await payments.prepare(body.input));
       }
       if (path === '/api/pay' && req.method === 'POST') {
+        // ログイン中ならパスワードの入れ直しはしない（確認画面で「払う」を押すだけ。ユーザーの希望、0.1.1）
         const body = await readJson(req);
-        // お金を動かすので、ログイン中でもパスワードを入れ直す
-        checkPassword(req, body.password);
         return send(
           res,
           200,
