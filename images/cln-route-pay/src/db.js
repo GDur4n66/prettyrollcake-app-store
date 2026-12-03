@@ -21,7 +21,7 @@ export function openDb(path) {
       finished_at TEXT,
       status TEXT NOT NULL,            -- pending / complete / failed / unknown
       input TEXT NOT NULL,
-      kind TEXT NOT NULL,              -- bolt11 / offer / bip353 / lnurl
+      kind TEXT NOT NULL,              -- bolt11 / offer / bip353 / lnurl / external（ほかのアプリの送金）
       target TEXT,                     -- 画面に出す宛先（アドレスなど）
       destination TEXT,                -- 受取人のノード ID（分かれば）
       description TEXT,
@@ -38,6 +38,7 @@ export function openDb(path) {
       trace TEXT NOT NULL DEFAULT '{"attempts":[],"pendingRoutes":[],"log":[]}'
     );
     CREATE INDEX IF NOT EXISTS payments_hash ON payments(payment_hash);
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
 
   const fromRow = (r) => {
@@ -57,6 +58,10 @@ export function openDb(path) {
          FROM payments ORDER BY id DESC LIMIT ? OFFSET ?`,
     ),
     unfinished: db.prepare("SELECT * FROM payments WHERE status IN ('pending', 'unknown')"),
+    ownByHash: db.prepare("SELECT 1 FROM payments WHERE payment_hash = ? AND kind != 'external' LIMIT 1"),
+    externalByHash: db.prepare("SELECT * FROM payments WHERE payment_hash = ? AND kind = 'external' ORDER BY id DESC LIMIT 1"),
+    getSetting: db.prepare('SELECT value FROM settings WHERE key = ?'),
+    setSetting: db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'),
     withAbandoned: db.prepare(`SELECT id FROM payments WHERE trace LIKE '%"status":"abandoned"%' AND trace NOT LIKE '%"laterStatus"%' ORDER BY id DESC LIMIT 50`),
   };
 
@@ -92,6 +97,12 @@ export function openDb(path) {
         attempts: Number(r.attempts ?? 0),
       })),
     unfinished: () => q.unfinished.all().map(fromRow),
+    /** このアプリから払った送金の hash か */
+    isOwnHash: (hash) => !!q.ownByHash.get(hash),
+    /** ほかのアプリの送金の記録（同じ hash の最新） */
+    externalByHash: (hash) => fromRow(q.externalByHash.get(hash)),
+    getSetting: (key) => q.getSetting.get(key)?.value ?? null,
+    setSetting: (key, value) => q.setSetting.run(key, String(value)),
     withAbandoned: () => q.withAbandoned.all().map((r) => ({ id: Number(r.id) })),
   };
 }

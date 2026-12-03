@@ -199,10 +199,26 @@ export function createPayments({ cln, db, lnurl, log = console }) {
         params.invstring = q.bolt11;
         if (!q.fixedAmount) params.amount_msat = amount;
       } else {
-        // オファー・BIP353。BIP353 は名前のまま渡す（xpay が DNS を引いて証明をインボイス要求に入れる）
-        params.invstring = q.kind === 'bip353' ? q.address : q.offer;
-        if (!q.fixedAmount) params.amount_msat = amount;
-        if (comment) params.payer_note = comment;
+        // オファー・BIP353。先にインボイスを取って payment hash を決めてから xpay に渡す
+        // （ほかのアプリの送金を通知で記録するとき、自分の送金と見分けるため）。
+        // BIP353 は名前も渡す（どこで引いたオファーかをインボイス要求に入れる、v25.02〜）
+        const fi = await cln.call(
+          'fetchinvoice',
+          {
+            offer: q.offer,
+            ...(q.fixedAmount ? {} : { amount_msat: amount }),
+            ...(comment ? { payer_note: comment } : {}),
+            ...(q.kind === 'bip353' ? { bip353: q.address } : {}),
+          },
+          { timeoutMs: 120000 },
+        );
+        const d = await cln.decode(fi.invoice);
+        if (d.type !== 'bolt12 invoice' || d.valid === false) throw new InputError('オファーの相手から読めないインボイスが返りました');
+        if (Number(d.invoice_amount_msat) !== amount) {
+          throw new InputError(`受け取ったインボイスの金額が違います（頼んだ額 ${fmtSat(amount)}、インボイス ${fmtSat(Number(d.invoice_amount_msat))}）。払いませんでした`);
+        }
+        db.update(id, { bolt11: fi.invoice, payment_hash: d.invoice_payment_hash, destination: d.invoice_node_id ?? q.destination });
+        params.invstring = fi.invoice;
       }
     } catch (e) {
       db.update(id, { status: 'failed', finished_at: new Date().toISOString(), error: e.message, warnings });

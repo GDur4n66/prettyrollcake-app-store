@@ -33,6 +33,10 @@ export function loadConfig(env = process.env) {
     password: env.ADMIN_PASSWORD || '',
     cookieSecure: env.COOKIE_SECURE === 'true',
     sessionHours: Number(env.SESSION_HOURS || 12),
+    // clnrest のアドレス。指定すると、ほかのアプリの送金も通知（WebSocket）から記録する
+    clnrestUrl: (env.CLNREST_URL || '').replace(/\/$/, '') || null,
+    // clnrest の証明書の CA。空なら CLN のソケットと同じフォルダの ca.pem（無ければ確かめない）
+    clnrestCa: expand(env.CLNREST_CA || '') || null,
     // 確認用（regtest で http の偽 LNURL サーバーを使う）。本番では false のまま
     lnurlAllowHttp: env.LNURL_ALLOW_HTTP === 'true',
   };

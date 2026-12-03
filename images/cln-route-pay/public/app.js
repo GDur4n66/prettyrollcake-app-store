@@ -27,7 +27,7 @@ const sats = (msat, digits = 3) =>
   msat === null || msat === undefined ? '—' : `${(msat / 1000).toLocaleString('ja-JP', { maximumFractionDigits: digits })} sats`;
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ja-JP') : '');
 const short = (id) => (id ? `${id.slice(0, 8)}…${id.slice(-4)}` : '');
-const KIND = { bolt11: 'インボイス', offer: 'オファー（BOLT12）', bip353: 'BIP353 アドレス', lnurl: 'LNURL' };
+const KIND = { bolt11: 'インボイス', offer: 'オファー（BOLT12）', bip353: 'BIP353 アドレス', lnurl: 'LNURL', external: 'ほかのアプリ' };
 const STATUS = {
   pending: ['送金中…', 'warn'],
   complete: ['成功', 'ok'],
@@ -116,6 +116,11 @@ async function refreshState() {
     const n = s.node;
     $('#node').textContent = `${n.alias || short(n.id)}（${n.version}${n.network !== 'bitcoin' ? ` / ${n.network}` : ''}）`;
     $('#balance').textContent = s.spendableMsat === null ? '' : `送れる額 ${sats(s.spendableMsat, 0)}`;
+    const m = s.monitor ?? { enabled: false };
+    const mb = $('#monitor');
+    mb.className = `badge ${m.enabled ? (m.connected ? 'ok' : 'warn') : ''}`;
+    mb.textContent = !m.enabled ? '' : m.connected ? 'ほかのアプリの送金も記録中' : 'ほかのアプリの送金を記録できていません';
+    mb.title = m.enabled && !m.connected ? m.error || '' : '';
   } catch (e) {
     $('#global-error').textContent = e.message;
   }
@@ -215,7 +220,7 @@ async function loadHistory() {
                 <span class="muted">${esc(when(p.createdAt))}</span>
                 <span class="muted">試した経路 ${p.attempts}</span>
                 ${p.feeMsat !== null ? `<span class="muted">手数料 ${esc(sats(p.feeMsat))}</span>` : ''}</div>
-              <div class="sub">${esc(p.target || p.description || KIND[p.kind] || '')}</div>
+              <div class="sub">${p.kind === 'external' ? '<span class="badge">ほかのアプリ</span>' : ''}${esc(p.target || p.description || (p.kind === 'external' ? '' : KIND[p.kind]) || '')}</div>
               ${p.status === 'failed' && p.error ? `<div class="sub error">${esc(p.error)}</div>` : ''}
             </a>`;
           })
@@ -255,7 +260,8 @@ function renderPayment(p) {
   const [label, cls] = STATUS[p.status] ?? [p.status, ''];
   const facts = [
     ['状態', `<span class="badge ${cls}">${esc(label)}</span>`],
-    ['宛先', esc(p.target || KIND[p.kind] || '')],
+    ['宛先', esc(p.kind === 'external' ? `ほかのアプリから払った送金${p.target ? `（${p.target}）` : ''}` : p.target || KIND[p.kind] || '')],
+    p.kind === 'external' && p.bolt11 && ['インボイス', `<code>${esc(p.bolt11)}</code>`],
     p.destination && ['受取人', `${esc(nodeName(p, p.destination))} <code>${esc(p.destination)}</code>`],
     p.description && ['説明', esc(p.description)],
     p.comment && ['メモ', esc(p.comment)],
@@ -281,7 +287,7 @@ function renderPayment(p) {
     <h2 class="section">試した経路（${p.attempts.length}）</h2>
     ${attempts}
     <details class="card">
-      <summary>xpay のログ（${p.log.length} 行）</summary>
+      <summary>${p.kind === 'external' ? 'CLN の通知' : 'xpay のログ'}（${p.log.length} 行）</summary>
       <pre class="log">${p.log.map((l) => `${esc(new Date(l.at).toLocaleTimeString('ja-JP'))} ${esc(l.level.padEnd(7))} ${esc(l.message)}`).join('\n')}</pre>
     </details>`;
 }

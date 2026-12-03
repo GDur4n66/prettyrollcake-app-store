@@ -21,7 +21,7 @@ export class HttpError extends Error {
 
 const NODE_ID_RE = /^0[23][0-9a-f]{64}$/;
 
-export function createApp({ config, cln, db, payments, publicDir = resolve(ROOT, 'public') }) {
+export function createApp({ config, cln, db, payments, monitor = null, publicDir = resolve(ROOT, 'public') }) {
   const sessions = createSessions({ hours: config.sessionHours });
   const limiter = createLoginLimiter();
 
@@ -47,7 +47,11 @@ export function createApp({ config, cln, db, payments, publicDir = resolve(ROOT,
 
   async function state() {
     const [info, spendable] = await Promise.all([payments.info(), cln.spendableMsat().catch(() => null)]);
-    return { node: { alias: info.alias, id: info.id, version: info.version, network: info.network }, spendableMsat: spendable };
+    return {
+      node: { alias: info.alias, id: info.id, version: info.version, network: info.network },
+      spendableMsat: spendable,
+      monitor: monitor?.status() ?? { enabled: false },
+    };
   }
 
   async function detail(id) {
