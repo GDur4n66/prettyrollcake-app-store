@@ -2,7 +2,7 @@ manifestVersion: 1
 id: prettyrollcake-cln-route-pay
 category: bitcoin
 name: CLN Route Pay
-version: "0.1.1"
+version: "0.2.0"
 tagline: Pay from Core Lightning and see every route it tried
 icon: https://raw.githubusercontent.com/GDur4n66/prettyrollcake-app-store/master/prettyrollcake-cln-route-pay/icon.svg
 description: >-
@@ -23,13 +23,20 @@ description: >-
 
   - Every payment is kept with its routes and the raw xpay messages.
 
+  - Payments made by other apps on the same node (Zeus, LNbits,
+  lightning-cli and others that pay through xpay or pay) are recorded too,
+  with every route they tried, while this app is running.
+
 
   How it works: the app calls xpay over Core Lightning's local RPC socket
   with notifications turned on, and xpay reports the routes it tries while it
   pays. Core Lightning does not store these routes (listsendpays and the xpay
-  result have none), so routes are known only for payments made from this
-  app. Needs Core Lightning 24.11 or later; BIP353 names need 25.09 or
-  later.
+  result have none). For payments made by other apps, it listens to the
+  pay_part_start and pay_part_end notifications that xpay sends for every
+  attempt, through the WebSocket of Core Lightning's clnrest, with a rune it
+  creates that can only read notifications. Payments made while this app is
+  stopped are not recorded, and payments that do not go through xpay are
+  recorded without routes. Needs Core Lightning 25.09 or later.
 
 
   Because lightningd runs as root and its socket is only open to root, this
@@ -44,8 +51,10 @@ description: >-
   you pay with one click on the confirmation screen, so anyone who knows the
   password or can use your logged-in browser can spend from your node.
 releaseNotes: >-
-  Paying no longer asks for the password again while you are logged in:
-  check the payment on the confirmation screen and press the pay button.
+  Payments made by other apps on your Core Lightning node are now recorded
+  in the history too, with every route they tried (failed and successful),
+  from the notifications xpay sends. Offers and BIP353 names are now paid by
+  fetching the invoice first.
 developer: prettyrollcake
 website: https://github.com/GDur4n66/prettyrollcake-app-store
 dependencies:

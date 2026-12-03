@@ -8,7 +8,7 @@ services:
 
   web:
     # Built from images/cln-route-pay by .github/workflows/cln-route-pay-image.yml
-    image: ghcr.io/gdur4n66/cln-route-pay:0.1.1@sha256:c0c23b71717682bce08a8a7a8a6155b11180e64fb996f7bea368e967e4affc65
+    image: ghcr.io/gdur4n66/cln-route-pay:0.2.0@sha256:6eab19ba33064406f59b130a0e24239ee1ce604762266bc214d603044a9e69ff
     # Runs as root on purpose: lightningd runs as root and creates
     # lightning-rpc with mode 0600, so only uid 0 can connect to it.
     # Every capability is dropped except DAC_OVERRIDE, which lets uid 0 reach
@@ -34,4 +34,10 @@ services:
       # tries) only reach a client connected this way, not clnrest
       CLN_RPC_SOCKET: "/cln/lightning-rpc"
       DB_PATH: "/data/app.db"
+      # clnrest on the Core Lightning container: its WebSocket carries the
+      # pay_part_start / pay_part_end notifications of every xpay payment, so
+      # payments made by other apps are recorded with their routes too. The
+      # app creates its own rune for this, limited to listclnrest-notifications,
+      # and checks the certificate against /cln/ca.pem.
+      CLNREST_URL: "https://${APP_CORE_LIGHTNING_DAEMON_IP}:${CORE_LIGHTNING_REST_PORT}"
       ADMIN_PASSWORD: "${APP_PASSWORD}"
