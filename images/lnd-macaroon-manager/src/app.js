@@ -1,6 +1,6 @@
 // HTTP のルーティングと各操作
 import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { ROOT } from './config.js';
 import { verifyPassword, createSessions, createLoginLimiter } from './auth.js';
 import * as M from './macaroon.js';
@@ -11,7 +11,12 @@ const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/theme.js': ['theme.js', 'text/javascript; charset=utf-8'],
 };
+
+// テーマ色（見本の 8 色。色の値は public/style.css、名前は public/app.js）
+export const THEMES = ['purple', 'blue', 'teal', 'green', 'orange', 'pink', 'brown', 'gray'];
+const DEFAULT_THEME = 'purple';
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -144,6 +149,28 @@ export function createApp({ config, lnd, db, publicDir = resolve(ROOT, 'public')
     return r;
   }
 
+  function themeOf() {
+    const t = db.getSetting('theme');
+    return THEMES.includes(t) ? t : DEFAULT_THEME;
+  }
+
+  /** 置いたファイルから macaroon を読み直す（本体は DB に持たないので、置いたファイルが正） */
+  function fetchPlaced(fingerprint) {
+    const bake = db.bakeByFingerprint(fingerprint);
+    if (!bake) throw new HttpError(404, 'この macaroon の記録がありません');
+    if (!bake.saved_path) throw new HttpError(409, 'この macaroon は LND のフォルダに置いていないので、取得できません');
+    const r = dirs.read({ rootKeyId: bake.root_key_id, fileName: basename(bake.saved_path) });
+    if (r.info.fingerprint !== bake.fingerprint) {
+      throw new HttpError(409, `${r.path} は別の macaroon に置き換わっています（同じ名前で置き直した可能性があります）`);
+    }
+    return {
+      path: r.path,
+      fileName: r.name,
+      macaroonHex: r.bytes.toString('hex'),
+      macaroonBase64: r.bytes.toString('base64'),
+    };
+  }
+
   function nextId(lndIds) {
     let max = 0n;
     for (const id of [...lndIds, ...db.allKeys().map((k) => k.root_key_id)]) {
@@ -227,6 +254,7 @@ export function createApp({ config, lnd, db, publicDir = resolve(ROOT, 'public')
       permissions: perms,
       caveats: info.caveats,
       note: String(body.note ?? '').trim().slice(0, 200),
+      memo: String(body.bakeMemo ?? '').trim().slice(0, 2000),
       fingerprint: info.fingerprint,
     });
     return {
@@ -422,6 +450,11 @@ export function createApp({ config, lnd, db, publicDir = resolve(ROOT, 'public')
         return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
       }
 
+      // テーマ色はログイン画面でも出す（どの LND の画面かをパスワードを入れる前に気づけるように。色は秘密ではない）
+      if (path === '/api/theme' && req.method === 'GET') {
+        return send(res, 200, { theme: themeOf() });
+      }
+
       if (!sessions.valid(cookie(req, 'mm_session'))) throw new HttpError(401, 'ログインしてください');
 
       if (path === '/api/state' && req.method === 'GET') {
@@ -431,6 +464,12 @@ export function createApp({ config, lnd, db, publicDir = resolve(ROOT, 'public')
           save: dirs.status(),
           node: info && { alias: info.alias, pubkey: info.identity_pubkey, version: info.version },
         });
+      }
+      if (path === '/api/settings' && req.method === 'PATCH') {
+        const body = await readJson(req);
+        if (!THEMES.includes(body.theme)) throw new HttpError(400, 'テーマ色は見本の中から選んでください');
+        db.setSetting('theme', body.theme);
+        return send(res, 200, { theme: themeOf() });
       }
       if (path === '/api/permissions' && req.method === 'GET') {
         return send(res, 200, { methods: await permissions() });
@@ -462,6 +501,16 @@ export function createApp({ config, lnd, db, publicDir = resolve(ROOT, 'public')
       }
       if (m && req.method === 'DELETE') {
         return send(res, 200, await deleteId(decodeURIComponent(m[1])));
+      }
+      const mf = path.match(/^\/api\/bakes\/([0-9a-f]+)\/file$/);
+      if (mf && req.method === 'POST') {
+        return send(res, 200, fetchPlaced(mf[1]));
+      }
+      const mb = path.match(/^\/api\/bakes\/([0-9a-f]+)$/);
+      if (mb && req.method === 'PATCH') {
+        const body = await readJson(req);
+        if (!db.setBakeMemo(mb[1], String(body.memo ?? '').trim().slice(0, 2000))) throw new HttpError(404, 'この macaroon の記録がありません');
+        return send(res, 200, { ok: true });
       }
       throw new HttpError(404, 'not found');
     } catch (e) {

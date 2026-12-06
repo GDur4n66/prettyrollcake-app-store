@@ -13,7 +13,8 @@ import { inspect } from './macaroon.js';
 
 const ID_RE = /^(0|[1-9][0-9]{0,19})$/;
 // 名前の部分: 文字・数字・_ - .（先頭は . 以外）。フォルダの区切りや制御文字は入らない
-const NAME_RE = /^[\p{L}\p{N}_-][\p{L}\p{N}_.-]{0,79}$/u;
+// 0.5.1: 別のホスト・アプリで使うファイルなので半角だけ（日本語などは断る）
+const NAME_RE = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,79}$/;
 const TMP_RE = /^\.mm-[0-9a-f]{16}\.tmp$/;
 const MAX_SIZE = 64 * 1024;
 
@@ -31,7 +32,7 @@ export function normalizeFileName(input) {
   let name = String(input ?? '').trim();
   if (name.endsWith('.macaroon')) name = name.slice(0, -'.macaroon'.length);
   if (!NAME_RE.test(name)) {
-    throw new MacDirError('ファイル名は文字・数字・_ - . だけで、80 文字までにしてください（先頭に . は使えません）');
+    throw new MacDirError('ファイル名は半角英数字と _ - . だけで、80 文字までにしてください（日本語は使えません。先頭に . は使えません）');
   }
   return `${name}.macaroon`;
 }
@@ -111,6 +112,45 @@ export function createMacDirs({ baseDir }) {
   }
 
   /**
+   * 置いた macaroon を読む（0.6.0）。記録のパスは使わず、今の置き場所の macaroon-id-<ID>/ の中を
+   * ファイル名だけで開く。リンク・ファイル以外・その ID でないものは読まない。
+   */
+  function read({ rootKeyId, fileName }) {
+    const id = String(rootKeyId);
+    if (!ID_RE.test(id)) throw new MacDirError('ID が不正です');
+    if (!baseDir) throw new MacDirError('置き場所が設定されていません', 409);
+    const name = String(fileName ?? '');
+    // 0.5.0 までは日本語の名前でも置けたので、ここでは区切り文字と先頭の . だけ断る
+    if (!name.endsWith('.macaroon') || name.startsWith('.') || /[\/\\\u0000]/.test(name)) {
+      throw new MacDirError('ファイル名が不正です');
+    }
+    const dir = join(baseDir, dirName(id));
+    const target = join(dir, name);
+    let dst, st;
+    try {
+      dst = lstatSync(dir);
+      st = lstatSync(target);
+    } catch (e) {
+      if (e.code === 'ENOENT') throw new MacDirError(`置いた場所にファイルがありません（${target}）`, 404);
+      throw e;
+    }
+    if (dst.isSymbolicLink() || !dst.isDirectory() || dirname(realpathSync(dir)) !== realpathSync(baseDir)) {
+      throw new MacDirError(`${dir} がディレクトリではない（シンボリックリンクなど）ため、読みません`, 409);
+    }
+    if (st.isSymbolicLink() || !st.isFile()) throw new MacDirError(`${target} はファイルではないため、読みません`, 409);
+    if (st.size > MAX_SIZE) throw new MacDirError(`${target} が大きすぎます`, 409);
+    const bytes = readFileSync(target);
+    let info;
+    try {
+      info = inspect(bytes);
+    } catch {
+      throw new MacDirError(`${target} は macaroon として読めません`, 409);
+    }
+    if (info.rootKeyId !== id) throw new MacDirError(`${target} は別のグループの macaroon です`, 409);
+    return { path: target, name, bytes, info };
+  }
+
+  /**
    * グループを削除したあとの片付け。
    * その ID の *.macaroon と、このアプリの一時ファイルだけを消し、空になったらディレクトリも消す。
    * それ以外（手で置いたファイル・別の ID の macaroon・読めないもの）は残して返す
@@ -152,5 +192,5 @@ export function createMacDirs({ baseDir }) {
     return result;
   }
 
-  return { status, save, removeGroup, dirFor: (id) => (baseDir ? join(baseDir, dirName(id)) : null) };
+  return { status, save, read, removeGroup, dirFor: (id) => (baseDir ? join(baseDir, dirName(id)) : null) };
 }

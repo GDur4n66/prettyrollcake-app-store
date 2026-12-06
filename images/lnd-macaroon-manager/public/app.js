@@ -180,6 +180,52 @@ function bakeCountText(g) {
   return '';
 }
 
+// ---------- テーマ色 ----------
+// 値は style.css の [data-theme=...]。サーバの THEMES（src/app.js）と同じ並び
+const THEMES = [
+  ['purple', '紫（初期）'], ['blue', '青'], ['teal', '青緑'], ['green', '緑'],
+  ['orange', 'オレンジ'], ['pink', 'ピンク'], ['brown', '茶'], ['gray', 'グレー'],
+];
+
+function applyTheme(theme) {
+  if (!THEMES.some(([k]) => k === theme)) theme = 'purple';
+  document.documentElement.dataset.theme = theme;
+  state.theme = theme;
+  try { localStorage.setItem('mm-theme', theme); } catch { /* 保存できなくても表示はできる */ }
+  // ブラウザのタブのアイコンもテーマ色の四角にする
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="${color}"/></svg>`;
+  $('#favicon').href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+async function loadTheme() {
+  try {
+    applyTheme((await api('GET', '/api/theme')).theme);
+  } catch {
+    applyTheme(document.documentElement.dataset.theme);
+  }
+}
+
+function renderSettings() {
+  const msg = h('p', { class: 'error' });
+  const pick = async (theme) => {
+    msg.textContent = '';
+    try {
+      applyTheme((await api('PATCH', '/api/settings', { theme })).theme);
+      renderSettings();
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  };
+  $('#view-settings').replaceChildren(h('div', { class: 'card' },
+    h('h2', { class: 'page-title' }, 'テーマ色'),
+    h('p', { class: 'hint' }, 'ヘッダー・ボタン・ブラウザのタブのアイコンがこの色になります。ログイン画面にも出ます。'),
+    h('div', { class: 'theme-list' }, THEMES.map(([k, label]) => h('button', {
+      type: 'button', 'aria-pressed': String(state.theme === k), onclick: () => pick(k),
+    }, h('span', { class: 'swatch', 'data-theme': k }), label))),
+    msg));
+}
+
 // ---------- 画面の切り替え（URL の # で決める） ----------
 function showLogin() {
   $('#login').hidden = false;
@@ -223,6 +269,9 @@ function route() {
     renderGroup();
   } else if (hash === '#inspect') {
     showView('inspect', 'inspect');
+  } else if (hash === '#settings') {
+    showView('settings', 'settings');
+    renderSettings();
   } else if (hash === '#files') {
     showView('files', 'files');
     loadFiles();
@@ -246,6 +295,7 @@ async function loadState() {
     state.ownId = s.ownId;
     state.save = s.save ?? state.save;
     $('#node').textContent = s.node ? `${s.node.alias}（LND ${s.node.version.split(' ')[0]}）` : 'LND に接続できません';
+    document.title = s.node?.alias ? `Macaroon 管理 - ${s.node.alias}` : 'Macaroon 管理';
     rerender();
   } catch (e) {
     $('#global-error').textContent = e.message;
@@ -327,8 +377,8 @@ function statusNotice(g) {
       h('div', { class: 'notice' },
         'LND が最初から持っているグループです（admin / readonly / invoice.macaroon など）。LND が削除を拒否するので、ここに作った macaroon は止められません。そのため、このアプリではこのグループに macaroon を作りません。漏れたときは、LND のパスワード変更と一緒に鍵を作り直します（',
         h('code', {}, 'lncli changepassword --new_mac_root_key'), '）。'),
-      g.isOwn && h('div', { class: 'notice warn' },
-        'このアプリも ID 0 の macaroon で LND につないでいます。漏れても止められないので、別の番号で作り直すのがおすすめです（README の「アプリ自身の macaroon」）。Umbrel 版は admin.macaroon を使うため対象外です。'),
+      g.isOwn && h('div', { class: 'notice' },
+        'このアプリもこのグループの macaroon（通常は admin.macaroon）で LND につないでいます。'),
     ];
   }
   if (g.isOwn) {
@@ -383,7 +433,7 @@ function renderGroup() {
         h('button', { class: 'link file-link', type: 'button', onclick: () => showFileDetail(f) }, f.name),
         h('span', { class: 'hint' }, f.path))))),
     h('h2', { class: 'section' }, `このグループの macaroon（${g.bakes.length}）`),
-    g.bakes.length > 0 && h('p', { class: 'hint' }, 'macaroon の本体は保存していません（作った直後に一度だけ表示）。ここにあるのは記録だけです。'),
+    g.bakes.length > 0 && h('p', { class: 'hint' }, 'macaroon の本体はこのアプリに保存していません（作った直後に一度だけ表示）。ここにあるのは記録だけです。LND のフォルダに置いたものは、そのファイルから「この macaroon を取得」できます。'),
     g.bakes.length === 0 && h('p', { class: 'empty' },
       g.isDefault ? 'このアプリでは作りません'
         : g.status === 'active' ? 'このアプリで作った記録はありません。lncli などで作られたグループで、中にいくつ macaroon があるかは LND も覚えていません'
@@ -394,6 +444,7 @@ function renderGroup() {
 
 function bakeCard(g, b) {
   const risk = riskText(b.permissions);
+  const placed = h('div', { class: 'placed-box' });
   return h('div', { class: 'card bake-card' },
     h('div', { class: 'head' },
       h('span', { class: 'name' }, b.note || '（名前なし）'),
@@ -402,9 +453,43 @@ function bakeCard(g, b) {
     h('div', {}, permBadges(b.permissions), caveatBadges(b.caveats)),
     h('p', { class: 'hint' }, '署名の先頭 ', h('span', { class: 'mono', title: '確かめるタブで照合に使います' }, b.fingerprint)),
     b.saved_path && h('p', { class: 'hint' }, '置いた場所 ', h('span', { class: 'mono' }, b.saved_path)),
-    canBake(g) && h('div', { class: 'actions' },
-      h('button', { type: 'button', onclick: () => startBake(g.rootKeyId, { perms: b.permissions }) }, 'この権限をもとに作る')),
+    b.memo && h('p', { class: 'memo' }, b.memo),
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', onclick: () => editBakeMemo(b) }, 'メモを編集'),
+      b.saved_path && g.status !== 'deleted' && h('button', { type: 'button', title: 'LND のフォルダに置いたファイルを読んで、コピー・ダウンロードできるようにします', onclick: () => showPlaced(b, placed) }, 'この macaroon を取得'),
+      canBake(g) && h('button', { type: 'button', onclick: () => startBake(g.rootKeyId, { perms: b.permissions }) }, 'この権限をもとに作る')),
+    placed,
   );
+}
+
+/** 置いたファイルを読んで、カードの中に hex・コピー・ダウンロードを出す */
+async function showPlaced(b, box) {
+  box.replaceChildren(h('p', { class: 'hint' }, '読み込み中…'));
+  try {
+    const r = await api('POST', `/api/bakes/${encodeURIComponent(b.fingerprint)}/file`);
+    box.replaceChildren(
+      h('p', { class: 'hint' }, '置いたファイルから読みました: ', h('span', { class: 'mono' }, r.path)),
+      h('textarea', { rows: 4, readonly: true, spellcheck: 'false', 'aria-label': 'hex' }, r.macaroonHex),
+      h('div', { class: 'copy-row' },
+        copyButton(r.macaroonHex, 'hex をコピー'),
+        copyButton(r.macaroonBase64, 'base64 をコピー'),
+        downloadButton(r.macaroonHex, r.fileName),
+        h('button', { type: 'button', onclick: () => box.replaceChildren() }, '閉じる')));
+  } catch (e) {
+    box.replaceChildren(h('p', { class: 'error' }, e.message),
+      h('div', { class: 'copy-row' }, h('button', { type: 'button', onclick: () => box.replaceChildren() }, '閉じる')));
+  }
+}
+
+async function editBakeMemo(b) {
+  const memo = prompt(`${b.note || '（名前なし）'} のメモ（どのホスト・アプリで使っているか など）`, b.memo || '');
+  if (memo === null) return;
+  try {
+    await api('PATCH', `/api/bakes/${encodeURIComponent(b.fingerprint)}`, { memo });
+    await loadState();
+  } catch (e) {
+    $('#global-error').textContent = e.message;
+  }
 }
 
 async function editGroup(g) {
@@ -646,6 +731,8 @@ async function submitBake(ev) {
   $('#bake-error').textContent = '';
   const btn = form.querySelector('button[type=submit]');
   try {
+    const fileName = fileNameOf(form.fileName.value);
+    if (fileName === null) throw new Error(FILE_NAME_ERROR);
     const perms = selectedPerms();
     if (!perms.length) throw new Error('権限を1つ以上選んでください');
     const risk = riskText(perms);
@@ -654,6 +741,7 @@ async function submitBake(ev) {
     const r = await api('POST', '/api/bake', {
       rootKeyId: state.bakeId,
       note: form.note.value,
+      bakeMemo: form.bakeMemo.value,
       permissions: perms,
       expiresAt: expiryValue(form),
       ipAddress: form.ipAddress.value,
@@ -661,8 +749,10 @@ async function submitBake(ev) {
     });
     const name = form.note.value.trim();
     form.note.value = '';
+    form.bakeMemo.value = '';
+    resetFileName(form);
     await loadState();
-    showBakeResult(r, name);
+    showBakeResult(r, name, fileName || stamp());
   } catch (e) {
     $('#bake-error').textContent = e.message;
   } finally {
@@ -697,7 +787,7 @@ function downloadButton(hex, filename) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } }, 'ファイルで保存');
+  } }, 'ダウンロード');
 }
 
 function clearBakeResult() {
@@ -708,18 +798,19 @@ function clearBakeResult() {
 }
 
 /** LND のフォルダの macaroon-id-<ID>/ に置く欄 */
-function saveToDirBox(r, name) {
-  const box = h('div', { class: 'save-box' });
+function saveToDirBox(r, fileName) {
+  const box = h('div', { class: 'card save-box' }, h('h2', {}, 'LND のフォルダに置く'));
   if (!state.save.enabled) {
     box.append(h('p', { class: 'hint' }, `LND のフォルダには置けません（${state.save.reason}）`));
     return box;
   }
   const dir = `${state.save.dir}/macaroon-id-${r.rootKeyId}/`;
-  const input = h('input', { value: `${cleanName(name) || stamp()}.macaroon`, spellcheck: 'false', 'aria-label': 'ファイル名' });
+  const input = h('input', { value: `${fileName}.macaroon`, spellcheck: 'false', 'aria-label': 'ファイル名' });
   const msg = h('div');
   const send = async (overwrite) => {
     msg.replaceChildren();
     try {
+      if (fileNameOf(input.value) === null || !input.value.trim()) throw new Error(FILE_NAME_ERROR);
       const res = await api('POST', '/api/save', { rootKeyId: r.rootKeyId, fileName: input.value, macaroon: r.macaroonHex, overwrite });
       msg.append(h('div', { class: 'notice ok' }, `${res.replaced ? '置き換えました' : '置きました'}: `, h('span', { class: 'mono' }, res.path), '（600）'));
       loadState();
@@ -733,30 +824,45 @@ function saveToDirBox(r, name) {
     }
   };
   box.append(
-    h('label', {}, 'LND のフォルダに置く', h('span', { class: 'hint save-dir' }, dir)),
+    h('p', { class: 'hint save-dir' }, dir),
     h('div', { class: 'save-row' }, input, h('button', { type: 'button', onclick: () => send(false) }, '置く')),
     msg);
   return box;
 }
 
-const cleanName = (t) => String(t ?? '').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+// ファイル名は別のホスト・アプリで使うので半角だけ（サーバの src/macdirs.js と同じ決まり）
+const FILE_NAME_RE = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,79}$/;
+const FILE_NAME_ERROR = 'ファイル名は半角英数字と _ - . だけで、80 文字までにしてください（日本語は使えません。先頭に . は使えません）';
+/** 入力されたファイル名（.macaroon は外す）。空なら ''、使えない文字があれば null */
+function fileNameOf(v) {
+  const name = String(v ?? '').trim().replace(/\.macaroon$/, '');
+  if (!name) return '';
+  return FILE_NAME_RE.test(name) ? name : null;
+}
+/** 名前の半角の部分だけでファイル名の下書きを作る（日本語は落とす） */
+const asciiName = (t) => String(t ?? '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+function resetFileName(form) {
+  form.fileName.value = '';
+  delete form.fileName.dataset.edited;
+  checkFileName(form);
+}
+function checkFileName(form) {
+  const bad = fileNameOf(form.fileName.value) === null;
+  form.fileName.classList.toggle('invalid', bad);
+  $('#file-name-hint').classList.toggle('error', bad);
+}
 function stamp() {
   const d = new Date();
   const p2 = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`;
 }
 
-/** 保存するファイル名: グループ名_macaroon の名前（名前がなければ作成日時） */
-function macaroonFileName(g, rootKeyId, name) {
-  return `${cleanName(g?.name) || `id${rootKeyId}`}_${cleanName(name) || stamp()}.macaroon`;
-}
-
-function showBakeResult(r, name = '') {
+function showBakeResult(r, name, fileName) {
   const g = findGroup(r.rootKeyId);
   const box = $('#bake-result');
-  box.replaceChildren(
+  box.replaceChildren(h('div', { class: 'card' },
     h('h2', {}, `${g ? groupLabel(g) : `ID ${r.rootKeyId}`} に${name ? `「${name}」を` : ''}作りました`),
-    h('div', { class: 'notice warn' }, 'macaroon 本体はこのアプリに保存していません。この画面を離れると二度と表示できないので、今コピーするかファイルで保存してください。'),
+    h('div', { class: 'notice warn' }, 'macaroon 本体はこのアプリに保存していません。この画面を離れると二度と表示できないので、今コピーするかダウンロードしてください。'),
     h('dl', {},
       h('dt', {}, '権限'), h('dd', {}, permBadges(r.permissions)),
       h('dt', {}, '制限'), h('dd', {}, r.caveats.length ? caveatBadges(r.caveats) : 'なし'),
@@ -766,10 +872,10 @@ function showBakeResult(r, name = '') {
     h('div', { class: 'copy-row' },
       copyButton(r.macaroonHex, 'hex をコピー'),
       copyButton(r.macaroonBase64, 'base64 をコピー'),
-      downloadButton(r.macaroonHex, macaroonFileName(g, r.rootKeyId, name))),
-    saveToDirBox(r, name),
+      downloadButton(r.macaroonHex, `${fileName}.macaroon`))),
+    saveToDirBox(r, fileName),
     h('div', { class: 'copy-row' },
-      h('a', { class: 'button', href: `#group/${r.rootKeyId}` }, 'グループに戻る（表示を消去）')),
+      h('a', { class: 'button', href: `#group/${r.rootKeyId}` }, '← グループに戻る（表示を消去）')),
   );
   box.hidden = false;
   renderBakeHead();
@@ -910,6 +1016,7 @@ function renderInspect(r, file = null) {
       h('dt', {}, '権限'), h('dd', {}, perms.length ? permBadges(perms) : 'なし'),
       h('dt', {}, '制限'), h('dd', {}, r.caveats.length ? caveatBadges(r.caveats) : 'なし'),
       r.bake?.note && h('dt', {}, '名前'), r.bake?.note && h('dd', {}, r.bake.note),
+      r.bake?.memo && h('dt', {}, 'メモ'), r.bake?.memo && h('dd', { class: 'memo' }, r.bake.memo),
       h('dt', {}, '作成記録'), h('dd', {}, r.bake ? `${fmtDate(r.bake.created_at)} にこのアプリで作成` : 'このアプリの記録にはありません'),
       h('dt', {}, '署名の先頭'), h('dd', {}, h('span', { class: 'mono' }, r.fingerprint)),
     ),
@@ -937,6 +1044,7 @@ $('#login-form').addEventListener('submit', async (ev) => {
 });
 $('#logout').addEventListener('click', async () => {
   await api('POST', '/api/logout').catch(() => {});
+  document.title = 'Macaroon 管理';
   showLogin();
 });
 window.addEventListener('hashchange', () => {
@@ -950,6 +1058,19 @@ $('#bake-form select[name=expiry]').addEventListener('change', (ev) => {
 });
 $('#uri-search').addEventListener('input', renderUriList);
 $('#bake-form').addEventListener('submit', submitBake);
+// 名前を入れたら、ファイル名を自分で直していない間は半角の部分を下書きとして入れる
+$('#bake-form [name=note]').addEventListener('input', (ev) => {
+  const form = ev.target.form;
+  if (form.fileName.dataset.edited) return;
+  form.fileName.value = asciiName(ev.target.value);
+  checkFileName(form);
+});
+$('#bake-form [name=fileName]').addEventListener('input', (ev) => {
+  const form = ev.target.form;
+  if (form.fileName.value) form.fileName.dataset.edited = '1';
+  else delete form.fileName.dataset.edited;
+  checkFileName(form);
+});
 $('#inspect-form').addEventListener('submit', submitInspect);
 $('#inspect-file').addEventListener('change', async (ev) => {
   const f = ev.target.files[0];
@@ -961,6 +1082,7 @@ $('#inspect-file').addEventListener('change', async (ev) => {
   ev.target.value = '';
 });
 
+loadTheme();
 api('GET', '/api/state')
   .then(() => showApp())
   .catch(() => showLogin());
