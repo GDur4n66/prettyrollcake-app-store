@@ -8,7 +8,7 @@ services:
 
   web:
     # Built from images/lnd-macaroon-manager by .github/workflows/lnd-macaroon-manager-image.yml
-    image: ghcr.io/gdur4n66/lnd-macaroon-manager:0.4.0@sha256:203cc180a73f35c8e566243d5f3fa49ce495382d832481a603848327b0d08914
+    image: ghcr.io/gdur4n66/lnd-macaroon-manager:0.7.1@sha256:a1c1be03dca6593be41226247f44dab14e23e388da98f5985dc1d6a8ccfbe29e
     user: "1000:1000"
     restart: on-failure
     init: true
