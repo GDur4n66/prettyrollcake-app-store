@@ -359,10 +359,10 @@ def peers():
     return {"peers": out, "now": now}
 
 
-# What btcd v0.27.0 announces (server.go defaultServices), before the
+# What btcd v0.28.0 announces (server.go defaultServices), before the
 # options that turn bits off. NETWORK_LIMITED stays on even when not pruned.
 BTCD_DEFAULT_SERVICES = 1 | 1024 | 4 | 8 | 64 | 2048
-BTCD_USER_AGENT = ("/btcwire:0.5.0/", "btcd", "0.27.0")
+BTCD_USER_AGENT = ("/btcwire:0.5.0/", "btcd", "0.28.0")
 # wire.ProtocolVersion, sent in the version message. getinfo reports the
 # RPC server's own constant (70002) instead, so it is not used here.
 BTCD_P2P_PROTOCOL = 70016

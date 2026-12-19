@@ -3,11 +3,11 @@
 #   btcd: python -I /app/btcdapp.py launcher (builds the btcd flags from settings.json)
 #   web:  python -I /app/btcdapp.py web      (status page and settings)
 
-ARG BTCD_VERSION=v0.27.0
-ARG BTCD_COMMIT=dd169fe0c32a56087d28b92fff3b8cf4fb43477a
+ARG BTCD_VERSION=v0.28.0
+ARG BTCD_COMMIT=a0b92d1f86dbc0e8010ead471d84f282244e0f81
 
 # Build on the host platform and cross-compile, so arm64 needs no emulation.
-FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine3.24@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
 ARG BTCD_VERSION
 ARG BTCD_COMMIT
 ARG TARGETOS
