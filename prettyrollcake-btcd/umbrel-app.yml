@@ -2,7 +2,7 @@ manifestVersion: 1
 id: prettyrollcake-btcd
 category: bitcoin
 name: btcd
-version: "0.27.0-4"
+version: "0.28.0"
 tagline: A full Bitcoin node written in Go
 icon: https://raw.githubusercontent.com/GDur4n66/prettyrollcake-app-store/master/prettyrollcake-btcd/icon.svg
 description: >-
@@ -25,7 +25,14 @@ description: >-
 
   Ports: P2P 48333, RPC 48334 (TLS). A Tor onion address is created for P2P.
 releaseNotes: >-
-  The copy button for the RPC password now works. It failed before because
+  btcd v0.28.0. Security fixes in block validation, peer synchronization, the
+  UTXO cache and mempool replacement checks, plus better recovery after a
+  reorganization. invalidateblock, reconsiderblock and getnetworkhashps now
+  require the admin RPC account (this app uses it). Pruned nodes keep the
+  last 288 blocks, which can exceed the pruning target.
+
+
+  0.27.0-4: The copy button for the RPC password now works. It failed before because
   Umbrel opens apps over http, where browsers block the clipboard API.
 
 
