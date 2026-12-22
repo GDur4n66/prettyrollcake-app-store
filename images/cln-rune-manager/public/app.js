@@ -1,4 +1,4 @@
-import { restrictionJa, expiredAt, isDangerous, splitAlt } from './describe.js';
+import { restrictionJa, expiredAt, isDangerous, splitExtraLine, formFromRestrictions, limitsMethod } from './describe.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) =>
@@ -141,6 +141,7 @@ function runeCard(r) {
     <div class="actions">
       <button data-act="show">rune を表示</button>
       <button data-act="edit">名前・メモ</button>
+      <button data-act="copy">これを元に作る</button>
       ${!r.blacklisted && !r.isOwn ? '<button data-act="blacklist" class="danger">無効化</button>' : ''}
       ${relist ? '<button data-act="relist">無効化を取り消す</button>' : ''}
     </div>
@@ -171,6 +172,8 @@ function bindCard(card) {
         bindCopy(box);
         box.hidden = false;
         e.target.textContent = 'rune を隠す';
+      } else if (act === 'copy') {
+        fillFrom(r);
       } else if (act === 'edit') {
         form.hidden = false;
       } else if (act === 'cancel') {
@@ -303,6 +306,46 @@ $('#cmd-list').addEventListener('change', (e) => {
   updatePreview();
 });
 
+/** 一覧の rune と同じ内容を「作る」画面に入れる */
+function fillFrom(r) {
+  const f = formFromRestrictions(restrictionsOf(r)); // 書けない条件があればここで止まる
+  clearForm();
+  $('#create-result').hidden = true;
+  $('#create-error').textContent = '';
+  form.name.value = r.name ?? '';
+  form.memo.value = r.memo ?? '';
+  form.allowAll.checked = f.allowAll;
+  form.readonly.checked = f.readonly;
+  for (const m of f.methods) selected.add(m);
+  if (f.expiresAt) {
+    const d = new Date(f.expiresAt);
+    form.expiry.value = 'custom';
+    form.expiryCustom.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  }
+  form.rate.value = f.rate;
+  form.per.value = f.per;
+  form.extra.value = f.extra;
+  form.extra.closest('details').open = !!f.extra;
+  $('#copy-text').textContent =
+    `「${r.name || '名前なし'}」（ID ${r.uniqueId}）と同じ内容を入れました。新しい rune になるので、文字列は変わります。元の rune はそのままです。` +
+    (f.expired ? ' 元の有効期限は過ぎているので「なし」にしました。' : '');
+  $('#copy-notice').hidden = false;
+  renderCommands();
+  updatePreview();
+  location.hash = '#create';
+  window.scrollTo(0, 0);
+}
+
+function clearForm() {
+  form.reset();
+  selected.clear();
+  $('#cmd-search').value = '';
+  $('#copy-notice').hidden = true;
+  renderCommands();
+  updatePreview();
+}
+$('#copy-clear').addEventListener('click', clearForm);
+
 function expiryValue() {
   const v = form.expiry.value;
   if (!v) return null;
@@ -336,7 +379,7 @@ function previewRestrictions(i) {
   if (i.rate) out.push([`rate=${i.rate}`]);
   if (i.per) out.push([`per=${i.per}`]);
   for (const line of i.extra.split('\n').map((l) => l.trim()).filter(Boolean)) {
-    out.push(line.split(/(?<!\\)\|/).map((a) => a.replace(/\\\|/g, '|').trim()).filter(Boolean));
+    out.push(splitExtraLine(line));
   }
   return out;
 }
@@ -352,14 +395,14 @@ function updatePreview() {
     : rs.length
       ? rs.map((a) => `<li>${esc(restrictionJa(a))}</li>`).join('')
       : '<li class="danger-text">何でもできます（全権限）</li>';
-  const danger = i.allowAll ? ['全部のコマンド'] : i.methods.filter(isDangerous);
+  const danger = i.allowAll ? (limitsMethod(rs) ? [] : ['全部のコマンド']) : i.methods.filter(isDangerous);
   const n = $('#danger-notice');
   n.hidden = !danger.length;
   n.textContent = danger.length
     ? `注意: ${danger.join(', ')} を許可しています。お金が動く・権限が広がるコマンドです。渡す相手を限り、期限や回数の制限も付けてください。`
     : '';
   // 期限だけ付けて全権限は危ない（CLN の説明より）
-  if (i.allowAll && rs.length && rs.every((a) => a.every((x) => splitAlt(x).fieldname !== 'method'))) {
+  if (i.allowAll && rs.length && !limitsMethod(rs)) {
     n.textContent += ' 期限や回数を付けても、コマンドを絞らない限り何でもできます。';
   }
 }
@@ -371,7 +414,7 @@ form.addEventListener('submit', async (e) => {
   $('#create-error').textContent = '';
   const body = formInput();
   if (body.allowAll) {
-    if (!confirm('コマンドを絞らない rune は、ノードのお金を全部動かせます。本当に作りますか？')) return;
+    if (!limitsMethod(previewRestrictions(body)) && !confirm('コマンドを絞らない rune は、ノードのお金を全部動かせます。本当に作りますか？')) return;
     body.confirmUnrestricted = true;
   }
   try {
@@ -385,10 +428,7 @@ form.addEventListener('submit', async (e) => {
       <div class="actions"><a class="button" href="#list">一覧へ</a></div>`;
     bindCopy(box);
     box.hidden = false;
-    form.reset();
-    selected.clear();
-    renderCommands();
-    updatePreview();
+    clearForm();
     box.scrollIntoView({ behavior: 'smooth' });
     refresh();
   } catch (err) {

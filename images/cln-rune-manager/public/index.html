@@ -36,6 +36,7 @@
       <div id="view-create" class="view" hidden>
         <div id="create-result" class="card result" hidden></div>
         <form id="create-form" class="card">
+          <div class="notice" id="copy-notice" hidden><span id="copy-text"></span> <button type="button" id="copy-clear">入力を消す</button></div>
           <label>名前<input name="name" maxlength="100" required placeholder="例: Zeus 用・LNbits の受け取り"></label>
           <label>メモ（任意）<textarea name="memo" rows="2" maxlength="2000" placeholder="どこに渡したか、いつまで使うか など"></textarea></label>
 
@@ -68,7 +69,7 @@
                   <option value="custom">日時を指定</option>
                 </select>
               </label>
-              <label id="expiry-custom-label" hidden>期限の日時<input type="datetime-local" name="expiryCustom"></label>
+              <label id="expiry-custom-label" hidden>期限の日時<input type="datetime-local" step="1" name="expiryCustom"></label>
             </div>
             <div class="row">
               <label>1 分あたりの回数<input name="rate" type="number" min="1" step="1" placeholder="制限なし"></label>

@@ -92,3 +92,72 @@ export const DANGEROUS = new Set([
   'makesecret', 'exposesecret', 'injectpaymentonion', 'emergencyrecover', 'upgradewallet', 'sql',
 ]);
 export const isDangerous = (m) => DANGEROUS.has(m) || m.startsWith('dev-');
+
+const altText = (a) => (typeof a === 'string' ? a : `${a.fieldname}${a.condition}${a.value}`);
+
+/** 「詳しい条件」の1行を alternatives に分ける（「|」で区切る。「\|」は文字の |） */
+export function splitExtraLine(line) {
+  return line
+    .split(/(?<!\\)\|/)
+    .map((a) => a.replace(/\\\|/g, '|').trim())
+    .filter(Boolean);
+}
+
+/**
+ * rune の制限を「作る」画面の入力に戻す（「これを元に作る」用）。
+ * 画面の項目に合わない条件は extra に入れる。expired は過ぎていて外した期限（秒）。
+ * どこにも正しく書けない条件があれば、権限が広がらないようにエラーにする。
+ */
+export function formFromRestrictions(restrictions, { now = Date.now(), perOptions = ['5sec', '1min', '1hour', '1day'] } = {}) {
+  let rest = restrictions.map((alts) => alts.map(altText));
+  const form = { allowAll: false, readonly: false, methods: [], expiresAt: null, expired: null, rate: '', per: '', extra: '' };
+  const take = (fn) => {
+    const i = rest.findIndex(fn);
+    return i < 0 ? null : rest.splice(i, 1)[0];
+  };
+
+  const RO = ['method^list', 'method^get', 'method=summary'];
+  const isName = (a) => /^method=[a-z0-9][a-z0-9_-]{0,63}$/.test(a);
+  const noDatastore = (alts) => alts.length === 1 && alts[0] === 'method/listdatastore';
+  const isReadonly = (alts) =>
+    RO.every((a) => alts.includes(a)) && alts.every((a) => RO.includes(a) || (isName(a) && a !== 'method=listdatastore'));
+  const names = (alts) => alts.map((a) => a.slice('method='.length));
+
+  const ro = rest.some(noDatastore) ? take(isReadonly) : null;
+  if (ro) {
+    take(noDatastore);
+    form.readonly = true;
+    form.methods = names(ro.filter((a) => !RO.includes(a)));
+  } else {
+    const m = take((alts) => alts.length > 0 && alts.every(isName));
+    if (m) form.methods = names(m);
+    else form.allowAll = true; // コマンドの条件があれば extra に残る
+  }
+
+  const time = take((alts) => alts.length === 1 && /^time<\d{1,11}$/.test(alts[0]));
+  if (time) {
+    const sec = Number(time[0].slice(5));
+    if (sec * 1000 > now) form.expiresAt = new Date(sec * 1000).toISOString();
+    else form.expired = sec;
+  }
+  const rate = take((alts) => alts.length === 1 && /^rate=[1-9]\d{0,5}$/.test(alts[0]));
+  if (rate) form.rate = rate[0].slice(5);
+  const per = take((alts) => alts.length === 1 && alts[0].startsWith('per=') && perOptions.includes(alts[0].slice(4)));
+  if (per) form.per = per[0].slice(4);
+
+  form.extra = rest
+    .map((alts) => {
+      const line = alts.map((a) => a.replace(/\|/g, '\\|')).join('|');
+      const back = splitExtraLine(line);
+      if (!alts.length || /[\r\n]/.test(line) || back.length !== alts.length || back.some((a, i) => a !== alts[i])) {
+        throw new Error(`この rune には画面で書けない条件があるため、引き継げません: ${restrictionJa(alts)}`);
+      }
+      return line;
+    })
+    .join('\n');
+  return form;
+}
+
+/** コマンドを絞る条件が1つでもあるか */
+export const limitsMethod = (restrictions) =>
+  restrictions.some((alts) => alts.length > 0 && alts.every((a) => (typeof a === 'string' ? splitAlt(a) : a).fieldname === 'method'));
