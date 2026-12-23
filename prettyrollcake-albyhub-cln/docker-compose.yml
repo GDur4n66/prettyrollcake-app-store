@@ -1,0 +1,39 @@
+version: "3.7"
+
+# The official Umbrel app "albyhub" with Core Lightning in place of LND.
+# The image is Alby's own, unmodified.
+services:
+  app_proxy:
+    environment:
+      APP_HOST: prettyrollcake-albyhub-cln_server_1
+      APP_PORT: 8080
+
+  server:
+    image: ghcr.io/getalby/hub:v1.24.10@sha256:52b575fd16581972d6a693d9c97a0611896f51b515262c80a476744da9a99743
+    # Runs as root on purpose (the official app uses 1000:1000): lightningd
+    # runs as root and creates client-key.pem with mode 0600, so uid 1000
+    # cannot read it. Every capability is dropped except DAC_OVERRIDE, which
+    # lets uid 0 read the certificates even when the owner of the folder was
+    # changed from root, and write to data/.
+    user: "0:0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+      # Read-only, and only the network folder: ca.pem, client.pem and
+      # client-key.pem for gRPC are here
+      - ${APP_CORE_LIGHTNING_DATA_DIR}/${APP_CORE_LIGHTNING_BITCOIN_NETWORK}:/cln:ro
+    environment:
+      LN_BACKEND_TYPE: "CLN"
+      CLN_ADDRESS: "${APP_CORE_LIGHTNING_DAEMON_IP}:${APP_CORE_LIGHTNING_DAEMON_GRPC_PORT}"
+      CLN_LIGHTNING_DIR: "/cln"
+      WORK_DIR: "/data/albyhub"
+      COOKIE_SECRET: ${APP_SEED}
+      HIDE_UPDATE_BANNER: "true"
+      LOG_EVENTS: "true"
+    restart: on-failure
+    stop_grace_period: 3m

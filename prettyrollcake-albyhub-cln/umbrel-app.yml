@@ -1,0 +1,69 @@
+manifestVersion: 1
+id: prettyrollcake-albyhub-cln
+category: bitcoin
+name: Alby Hub (CLN)
+version: "1.24.10"
+tagline: Alby Hub connected to your Core Lightning node
+icon: https://getumbrel.github.io/umbrel-apps-gallery/albyhub/icon.svg
+description: >-
+  The official Alby Hub, set up to use the Core Lightning app on your Umbrel
+  as its Lightning node. The Alby Hub app in the Umbrel App Store connects
+  only to LND or to its own built-in node.
+
+
+  This is an unofficial package. The Alby Hub image is the one published by
+  Alby, unmodified; only the connection settings differ. Please do not ask
+  Alby for support with this package.
+
+
+  🛠️ SET-UP
+
+
+  1) Install and start Core Lightning on your Umbrel.
+
+  2) Install this app, open it and choose "Get Started (CLN)". The
+  connection to Core Lightning is already configured. Do not choose
+  "Advanced Setup", which is for other kinds of nodes.
+
+  3) Set an unlock password and connect your apps with NWC (Nostr Wallet
+  Connect).
+
+
+  GOOD TO KNOW
+
+
+  - It is separate from the official Alby Hub app: both can be installed at
+  the same time, and data and app connections are not shared or moved.
+
+  - Your funds stay in Core Lightning. Alby Hub has full access to the node
+  through gRPC, so protect the unlock password and your NWC connections, and
+  set a budget on each connection.
+
+  - Hold invoices need the "hold" plugin in Core Lightning, which the Umbrel
+  app does not include, so they are not available here.
+
+  - Core Lightning's gRPC client key is only readable by root, so this app's
+  container runs as root, with every Linux capability dropped except
+  DAC_OVERRIDE and the Core Lightning folder mounted read-only.
+releaseNotes: >-
+  First release, with Alby Hub 1.24.10.
+
+
+  Alby Hub release notes: https://github.com/getAlby/hub/releases/tag/v1.24.10
+developer: Alby
+website: https://albyhub.com
+dependencies:
+  - core-lightning
+repo: https://github.com/getAlby/hub
+support: https://github.com/GDur4n66/prettyrollcake-app-store/issues
+port: 33900
+gallery:
+  - https://getumbrel.github.io/umbrel-apps-gallery/albyhub/1.webp
+  - https://getumbrel.github.io/umbrel-apps-gallery/albyhub/2.webp
+  - https://getumbrel.github.io/umbrel-apps-gallery/albyhub/3.webp
+  - https://getumbrel.github.io/umbrel-apps-gallery/albyhub/4.webp
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: prettyrollcake
+submission: https://github.com/GDur4n66/prettyrollcake-app-store
