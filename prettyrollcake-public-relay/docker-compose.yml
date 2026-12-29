@@ -1,0 +1,44 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # The admin page. It has no login of its own: Umbrel's login protects it.
+      APP_HOST: prettyrollcake-public-relay_relay_1
+      APP_PORT: 3850
+
+  relay:
+    # Built from images/public-relay by .github/workflows/public-relay-image.yml
+    image: ghcr.io/gdur4n66/public-relay:0.1.0@sha256:a8363d2b6902c00c4fc6014535f6098bc8b5ab3f03fa79b6370f7c17a8c9da28
+    user: "1000:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    init: true
+    restart: on-failure
+    stop_grace_period: 15s
+    ulimits:
+      nofile: 65536
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      # The public side: relay and landing page only, no Umbrel login
+      - "33851:3851"
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      ADMIN_NO_PASSWORD: "true"
+      TOR_PORT: "3852"
+      PUBLIC_LAN_URL: "ws://${DEVICE_DOMAIN_NAME}:33851"
+      ONION_HOST: "${APP_PUBLIC_RELAY_HIDDEN_SERVICE}"
+      CONTAINER_NAME: "prettyrollcake-public-relay_relay_1"
+    networks:
+      default:
+        ipv4_address: $APP_PUBLIC_RELAY_IP

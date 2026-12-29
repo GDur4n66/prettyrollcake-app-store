@@ -1,0 +1,3 @@
+# Public Relay Hidden Service: only the relay, on its Tor-only port
+HiddenServiceDir /data/app-$APP_ID-relay
+HiddenServicePort 80 $APP_PUBLIC_RELAY_IP:3852

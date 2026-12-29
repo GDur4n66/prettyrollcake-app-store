@@ -1,0 +1,55 @@
+manifestVersion: 1
+id: prettyrollcake-public-relay
+category: social
+name: Public Relay
+version: "0.1.0"
+tagline: Run a Nostr relay that anyone can use
+icon: https://raw.githubusercontent.com/GDur4n66/prettyrollcake-app-store/master/prettyrollcake-public-relay/icon.svg
+description: >-
+  Run a Nostr relay open to everyone, and look after it from a web page. The
+  relay itself is strfry; this app adds the rules, the moderation tools and a
+  public landing page.
+
+
+  - Who can write: anyone (the default), only the people you register, or only
+  you. Anyone can read in every mode.
+
+  - Limits per person and per IP address, blocked people and addresses,
+  accepted event kinds, and refused words.
+
+  - See the latest posts and why others were refused. Delete one post, or
+  block a person and delete everything they posted.
+
+  - Set how many days posts are kept and how much space they may use. New
+  posts are refused before your disk fills up.
+
+
+  To reach the relay from the internet you need a domain and either a reverse
+  proxy (for example Caddy on a VPS, connected over Tailscale) or a Cloudflare
+  Tunnel. The app explains both. With Remote Tor access turned on, the relay
+  also gets its own onion address.
+
+
+  Only port 33851 is meant to be public. The admin page stays behind your
+  Umbrel login; do not publish it.
+
+
+  With the default setting, posts written by strangers are stored on your
+  disk and served from your relay. Add contact details, check the posts from
+  time to time, and switch to registered people only if it becomes too much.
+
+
+  The admin page is in Japanese. The public page is in Japanese and English.
+releaseNotes: ""
+developer: prettyrollcake
+website: https://github.com/GDur4n66/prettyrollcake-app-store
+dependencies: []
+repo: https://github.com/GDur4n66/prettyrollcake-app-store
+support: https://github.com/GDur4n66/prettyrollcake-app-store/issues
+port: 33850
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: prettyrollcake
+submission: https://github.com/GDur4n66/prettyrollcake-app-store
