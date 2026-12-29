@@ -1,0 +1,63 @@
+name: Public Relay image
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "images/public-relay/**"
+      - ".github/workflows/public-relay-image.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: echo "version=$(cat images/public-relay/VERSION)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: images/public-relay
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/gdur4n66/public-relay:${{ steps.version.outputs.version }}
+            ghcr.io/gdur4n66/public-relay:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/GDur4n66/prettyrollcake-app-store
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+
+  # strfry does not run under qemu, so start the image on real machines
+  smoke:
+    needs: build
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the relay and read its NIP-11 document
+        run: |
+          docker run -d --name relay -e ADMIN_NO_PASSWORD=true -p 3851:3851 "ghcr.io/gdur4n66/public-relay:$(cat images/public-relay/VERSION)"
+          for i in $(seq 20); do
+            sleep 1
+            if curl -fsS -H 'Accept: application/nostr+json' http://127.0.0.1:3851/; then exit 0; fi
+          done
+          docker logs relay
+          exit 1

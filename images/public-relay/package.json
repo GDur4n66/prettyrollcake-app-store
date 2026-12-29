@@ -1,0 +1,12 @@
+{
+  "name": "public-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "strfry を中で動かし、書き込みのルール・削除・容量を画面から管理する、一般公開用の Nostr リレー",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/main.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  }
+}
